@@ -1,70 +1,62 @@
-const $=id=>document.getElementById(id),J="felicity12_journal",W="felicity12_watch";let last=null,imgurl=null;
-const CATALOG={"Stocks":["AAPL — Apple","MSFT — Microsoft","NVDA — NVIDIA","AMZN — Amazon","GOOGL — Alphabet","META — Meta Platforms","TSLA — Tesla","BRK.B — Berkshire Hathaway","AVGO — Broadcom","JPM — JPMorgan Chase","V — Visa","WMT — Walmart","LLY — Eli Lilly","ORCL — Oracle","NFLX — Netflix","AMD — AMD","COST — Costco","KO — Coca-Cola","PEP — PepsiCo","DIS — Disney","INTC — Intel","ADBE — Adobe","CRM — Salesforce","BA — Boeing","NKE — Nike","XOM — Exxon Mobil","PLTR — Palantir","SHOP — Shopify","T — AT&T","PFE — Pfizer"],"Forex":["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","NZD/USD","EUR/GBP","EUR/JPY","GBP/JPY","EUR/CHF","AUD/JPY","GBP/CHF","USD/ZAR","USD/SGD","USD/CNH","EUR/AUD","GBP/AUD","AUD/CAD","NZD/JPY"],"Crypto":["BTC/USDT — Bitcoin","ETH/USDT — Ethereum","BNB/USDT — BNB","SOL/USDT — Solana","XRP/USDT — XRP","ADA/USDT — Cardano","DOGE/USDT — Dogecoin","AVAX/USDT — Avalanche","TRX/USDT — TRON","LINK/USDT — Chainlink","DOT/USDT — Polkadot","LTC/USDT — Litecoin","BCH/USDT — Bitcoin Cash","TON/USDT — Toncoin","SHIB/USDT — Shiba Inu","SUI/USDT — Sui","NEAR/USDT — NEAR","APT/USDT — Aptos","ETC/USDT — Ethereum Classic","XLM/USDT — Stellar"],"Indices":["US30 — Dow Jones","US500 — S&P 500","NAS100 — Nasdaq 100","US2000 — Russell 2000","UK100 — FTSE 100","GER40 — DAX 40","FRA40 — CAC 40","EU50 — Euro Stoxx 50","JP225 — Nikkei 225","AUS200 — ASX 200","HK50 — Hang Seng","CHINA50 — China A50"],"Pocket Option OTC":["EUR/USD OTC","GBP/USD OTC","USD/JPY OTC","AUD/USD OTC","USD/CAD OTC","NZD/USD OTC","EUR/GBP OTC","EUR/JPY OTC","GBP/JPY OTC","USD/CHF OTC","Gold OTC","Silver OTC","Bitcoin OTC","Ethereum OTC","Apple OTC","Tesla OTC","Microsoft OTC","Amazon OTC","NVIDIA OTC","US 100 OTC","US 500 OTC"]};
-function fillAssets(){const market=$("market").value,sel=$("asset"),old=sel.value;sel.innerHTML='<option value="">Choose an instrument</option>';(CATALOG[market]||[]).forEach(label=>{const o=document.createElement("option");o.value=label.split(" — ")[0];o.textContent=label;sel.appendChild(o)});if([...sel.options].some(o=>o.value===old))sel.value=old;}
+const $=id=>document.getElementById(id),J="felicity_journal_v2",W="felicity_watch_v2";
+let last=null,scanTimer=null,busy=false;
+const CATALOG={
+ "Stocks":["AAPL","MSFT","NVDA","AMZN","GOOGL","META","TSLA","BRK.B","AVGO","JPM","V","WMT","LLY","ORCL","NFLX","AMD","COST","KO","PEP","DIS","INTC","ADBE","CRM","BA","NKE","XOM","PLTR","SHOP","T","PFE"],
+ "Forex":["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","NZD/USD","EUR/GBP","EUR/JPY","GBP/JPY","EUR/CHF","AUD/JPY","GBP/CHF","USD/ZAR","USD/SGD","USD/CNH","EUR/AUD","GBP/AUD","AUD/CAD","NZD/JPY"],
+ "Crypto":["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT","XRP/USDT","ADA/USDT","DOGE/USDT","AVAX/USDT","TRX/USDT","LINK/USDT","DOT/USDT","LTC/USDT","BCH/USDT","TON/USDT","SHIB/USDT","SUI/USDT","NEAR/USDT","APT/USDT","ETC/USDT","XLM/USDT"],
+ "Indices":["NDX","SPX","DJI","RUT","FTSE","GDAXI","FCHI","STOXX50E","N225","HSI"],
+ "Pocket Option OTC":["EUR/USD OTC","GBP/USD OTC","USD/JPY OTC","AUD/USD OTC","USD/CAD OTC","NZD/USD OTC","EUR/GBP OTC","EUR/JPY OTC","GBP/JPY OTC","USD/CHF OTC","Gold OTC","Silver OTC","Bitcoin OTC","Ethereum OTC","Apple OTC","Tesla OTC","Microsoft OTC","Amazon OTC","NVIDIA OTC","US 100 OTC","US 500 OTC"]
+};
+const TF={"M1":"1min","M5":"5min","M15":"15min","M30":"30min","H1":"1h","H4":"4h","1D":"1day","1W":"1week","1M":"1month"};
+const MIN={"M1":1,"M5":5,"M15":15,"M30":30,"H1":60,"H4":240,"1D":1440,"1W":10080,"1M":43200};
+function fillAssets(){const m=$("market").value,s=$("asset"),old=s.value;s.innerHTML='<option value="">Choose a symbol</option>';(CATALOG[m]||[]).forEach(v=>{let o=document.createElement("option");o.value=v;o.textContent=v;s.append(o)});if([...s.options].some(o=>o.value===old))s.value=old;showMarketNote()}
+function showMarketNote(){const m=$("market").value;$("marketNote").textContent=m==="Pocket Option OTC"?"OTC prices are proprietary. Felicity needs an authorized Pocket Option data connection; it will not substitute public-market prices.":m==="Crypto"?"Live crypto candles: Binance public spot feed. Other market types use your secure Twelve Data connection.":"Live candles: Twelve Data. Availability depends on the symbol and your account's market permissions."}
 $("market").addEventListener("change",fillAssets);fillAssets();
-const rows=()=>JSON.parse(localStorage.getItem(J)||"[]"),saveRows=x=>{localStorage.setItem(J,JSON.stringify(x));render()};
+const rows=()=>JSON.parse(localStorage.getItem(J)||"[]"),watch=()=>JSON.parse(localStorage.getItem(W)||"[]");
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab,.page").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active")});
-$("shot").onchange=e=>{let f=e.target.files[0];if(!f)return;if(imgurl)URL.revokeObjectURL(imgurl);imgurl=URL.createObjectURL(f);let im=new Image();im.src=imgurl;im.alt="Chart screenshot";$("preview").replaceChildren(im)};
-
-const TF_MINUTES={"M1":1,"M5":5,"M15":15,"M30":30,"H1":60,"H4":240,"1D":1440,"1W":10080,"1M":43200};
-function durationAdvice(tf,signal){if(signal==="WAIT")return "No trade — wait for a confirmed setup.";const n=TF_MINUTES[tf]||5;const fmt=m=>m<60?m+" min":m<1440?(m/60)+" hr":m<10080?(m/1440)+" day":m<43200?(m/10080)+" week":(m/43200)+" month";return fmt(n)+"–"+fmt(n*2)+" (about 1–2 candles on "+tf+"). Treat this as a starting estimate, not a guaranteed expiry."}
-
-function analyze(){let v=id=>$(id).value,asset=v("asset");if(!asset)return alert("Choose a trading instrument from the list.");if(!v("tf"))return alert("Choose the timeframe you want Felicity to analyse.");let bull=0,bear=0,why=[];function add(d,n,t){if(d==="b")bull+=n;else bear+=n;why.push(t)}
-if(v("trend")==="up")add("b",2,"Bullish market structure");else if(v("trend")==="down")add("s",2,"Bearish market structure");else why.push("Range or unclear structure");
-if(v("ema")==="bull")add("b",2,"EMA alignment bullish");else if(v("ema")==="bear")add("s",2,"EMA alignment bearish");
-if(v("rsi")==="bull")add("b",1,"RSI supports bullish momentum");else if(v("rsi")==="bear")add("s",1,"RSI supports bearish momentum");else if(["hot","cold"].includes(v("rsi")))why.push("RSI extreme: avoid chasing");
-if(v("macd")==="bull")add("b",1,"MACD bullish");else if(v("macd")==="bear")add("s",1,"MACD bearish");
-if(v("area")==="support")add("b",1,"Support rejection selected");else if(v("area")==="resistance")add("s",1,"Resistance rejection selected");else why.push("Price location needs confirmation");
-let d=Math.abs(bull-bear),dir=d>=4&&bull+bear>=6?(bull>bear?"BUY":"SELL"):"WAIT",score=Math.min(95,50+d*6);
-if(v("trend")==="range"||v("trend")==="unclear"){dir="WAIT";score=Math.min(score,55)}
-if(v("risk")!=="clear"){dir="WAIT";score=Math.min(score,50);why.push("News, volatility or unchecked risk blocks directional output")}
-if((v("rsi")==="hot"&&dir==="BUY")||(v("rsi")==="cold"&&dir==="SELL")){dir="WAIT";score=Math.min(score,55);why.push("RSI stretched against proposed entry")}
-if(dir==="WAIT")score=Math.min(score,59);
-if(v("market")==="Stocks"&&v("horizon")!=="short")why.push("Long-term stock decisions require fundamentals, valuation, earnings and news; not available in this screenshot-only build.");
-if(v("market")==="Pocket Option OTC")why.push("Use Pocket Option's own chart for OTC prices; external feeds are not equivalent.");
-const duration=durationAdvice(v("tf"),dir);last={id:Date.now(),time:new Date().toISOString(),asset,market:v("market"),horizon:v("horizon"),tf:v("tf"),dir,score,duration,outcome:"Pending"};
-$("result").className="result "+dir.toLowerCase();$("result").innerHTML=`<small>FELICITY ASSESSMENT</small><h3>${dir}</h3><p>${asset} · ${last.market} · ${last.horizon} · ${last.tf}<br>Alignment score ${score}/100 — not a win probability.</p><p><b>Suggested trade duration:</b> ${duration}</p>`;$("why").innerHTML=why.map(x=>"<li>"+x+"</li>").join("")||"<li>Insufficient confirmations.</li>";$("save").disabled=false}
-$("scan").onclick=analyze;$("save").onclick=()=>{if(last){saveRows([last,...rows()]);$("save").disabled=true}};
-function render(){let a=rows(),w=a.filter(x=>x.outcome==="Win").length,l=a.filter(x=>x.outcome==="Loss").length;$("total").textContent=a.length;$("wins").textContent=w;$("losses").textContent=l;$("rate").textContent=w+l?(w/(w+l)*100).toFixed(1)+"%":"--";$("history").innerHTML=a.length?a.map(x=>`<article><span>${x.asset} · ${x.market}<br>${x.dir} · ${x.score}/100 · ${new Date(x.time).toLocaleDateString()}</span><span>${x.outcome==="Pending"?'<button data-id="'+x.id+'" data-out="Win">WIN</button> <button data-id="'+x.id+'" data-out="Loss">LOSS</button>':' '+x.outcome}</span></article>`).join(""):"No saved signals.";document.querySelectorAll("[data-out]").forEach(b=>b.onclick=()=>{let all=rows(),r=all.find(x=>x.id==b.dataset.id);if(r)r.outcome=b.dataset.out;saveRows(all)});renderWatch()}
-function watch(){return JSON.parse(localStorage.getItem(W)||"[]")}function renderWatch(){$("watchRows").innerHTML=watch().map((x,i)=>`<div class="watchrow"><b>${x}</b><button data-remove="${i}">REMOVE</button></div>`).join("")||'<p class="muted">No symbols saved.</p>';document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{let a=watch();a.splice(+b.dataset.remove,1);localStorage.setItem(W,JSON.stringify(a));renderWatch()})}
-$("addWatch").onclick=()=>{let x=$("watchInput").value.trim().toUpperCase();if(!x)return;let a=watch();if(!a.includes(x))a.push(x);localStorage.setItem(W,JSON.stringify(a));$("watchInput").value="";renderWatch()};
-$("export").onclick=()=>{let a=rows();if(!a.length)return alert("No records");let keys=["time","asset","market","horizon","tf","dir","score","duration","outcome"],csv=[keys.join(","),...a.map(x=>keys.map(k=>'"'+String(x[k]??"").replace(/"/g,'""')+'"').join(","))].join("\n"),u=URL.createObjectURL(new Blob([csv],{type:"text/csv"})),el=document.createElement("a");el.href=u;el.download="felicity_journal.csv";el.click();URL.revokeObjectURL(u)};
-
-
-// FELICITY LIVE CRYPTO SCANNER — public Binance candles, read-only.
-let liveTimer=null, liveBusy=false;
-const BINANCE_INTERVALS={"M1":"1m","M5":"5m","M15":"15m","M30":"30m","H1":"1h","H4":"4h","1D":"1d","1W":"1w","1M":"1M"};
-const emaSeries=(values,period)=>{const k=2/(period+1);let out=values[0];for(let i=1;i<values.length;i++)out=values[i]*k+out*(1-k);return out};
-const rsiValue=values=>{let gains=0,losses=0;for(let i=values.length-15;i<values.length-1;i++){const d=values[i+1]-values[i];if(d>0)gains+=d;else losses-=d}const ag=gains/14,al=losses/14;return al===0?100:100-(100/(1+ag/al))};
-async function liveCryptoScan(){
- if(liveBusy)return;const market=$("market").value,asset=$("asset").value,tf=$("tf").value;
- if(market!=="Crypto"){setLive("Select Crypto as the market to use this live feed.",true);return}
- if(!asset||!BINANCE_INTERVALS[tf]){setLive("Choose a crypto pair and timeframe first.",true);return}
- const symbol=asset.replace("/","").toUpperCase();
- liveBusy=true;setLive("Connecting to live Binance market candles…");
- try{
-  const url="https://data-api.binance.vision/api/v3/klines?symbol="+encodeURIComponent(symbol)+"&interval="+encodeURIComponent(BINANCE_INTERVALS[tf])+"&limit=80";
-  const response=await fetch(url,{cache:"no-store"});if(!response.ok)throw new Error("Market feed returned HTTP "+response.status);
-  const candles=await response.json();if(!Array.isArray(candles)||candles.length<30)throw new Error("Not enough candle history for this pair.");
-  // Ignore the currently forming candle so calculations use closed candles only.
-  const closed=candles.slice(0,-1),closes=closed.map(c=>Number(c[4]));
-  const fast=emaSeries(closes.slice(-30),9),slow=emaSeries(closes.slice(-60),21),prevFast=emaSeries(closes.slice(-31,-1),9),prevSlow=emaSeries(closes.slice(-61,-1),21);
-  const rsi=rsiValue(closes),price=closes[closes.length-1],change=(price/closes[closes.length-2]-1)*100;
-  const gap=(fast-slow)/slow*100, rising=fast>prevFast&&slow>=prevSlow, falling=fast<prevFast&&slow<=prevSlow;
-  let trend="SIDEWAYS",signal="WAIT",reason="Moving averages are not sufficiently aligned.";
-  if(fast>slow&&rising&&gap>0.025&&rsi>50&&rsi<72){trend="BULLISH";signal="BUY BIAS";reason="EMA 9 above EMA 21; both averages rising and RSI confirms positive momentum."}
-  else if(fast<slow&&falling&&gap< -0.025&&rsi<50&&rsi>28){trend="BEARISH";signal="SELL BIAS";reason="EMA 9 below EMA 21; both averages falling and RSI confirms negative momentum."}
-  else if(rsi>=72||rsi<=28)reason="Momentum is stretched; scanner avoids chasing an overbought/oversold move.";
-  const stamp=new Date(Number(closed[closed.length-1][6])).toLocaleString(),duration=durationAdvice(tf,signal==="WAIT"?"WAIT":signal);
-  $("liveResult").innerHTML='<div class="live-top"><b>'+symbol+' · '+tf+'</b><span>'+trend+'</span></div><h3>'+signal+'</h3><p>Last closed price: '+price+' USDT</p><p>RSI(14): '+rsi.toFixed(1)+' · EMA gap: '+gap.toFixed(3)+'% · Last candle change: '+change.toFixed(3)+'%</p><p>'+reason+'</p><p><b>Suggested trade duration:</b> '+duration+'</p><small>Last closed candle: '+stamp+' · Binance public spot feed</small>';
-  setLive("LIVE · Updated "+new Date().toLocaleTimeString()+" · refreshes every 60 seconds.");
- }catch(err){setLive("Live feed unavailable: "+err.message,true)}
- finally{liveBusy=false}
+function ema(a,p){let k=2/(p+1),v=a[0];for(let i=1;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
+function emaTrail(a,p){let k=2/(p+1),v=a[0],o=[v];for(let i=1;i<a.length;i++){v=a[i]*k+v*(1-k);o.push(v)}return o}
+function rsi(a,p=14){let g=0,l=0;for(let i=1;i<=p;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}let ag=g/p,al=l/p;for(let i=p+1;i<a.length;i++){let d=a[i]-a[i-1];ag=(ag*(p-1)+Math.max(d,0))/p;al=(al*(p-1)+Math.max(-d,0))/p}return al===0?100:100-100/(1+ag/al)}
+function macd(a){const f=emaTrail(a,12),s=emaTrail(a,26),line=f.map((v,i)=>v-s[i]),sig=emaTrail(line.slice(-40),9);return {line:line.at(-1),signal:sig.at(-1),prev:line.at(-2)}}
+function atr(c,p=14){let t=[];for(let i=1;i<c.length;i++)t.push(Math.max(c[i].high-c[i].low,Math.abs(c[i].high-c[i-1].close),Math.abs(c[i].low-c[i-1].close)));return t.slice(-p).reduce((a,b)=>a+b,0)/Math.min(p,t.length)}
+function duration(tf){let n=MIN[tf]||5,fmt=m=>m<60?m+" min":m<1440?(m/60)+" hr":m<10080?(m/1440)+" day":m<43200?(m/10080)+" week":(m/43200)+" month";return fmt(n)+"–"+fmt(n*2)+" (1–2 candles)"}
+function analyzeCandles(c,asset,market,tf,source){
+ if(c.length<40)throw Error("Not enough historical candles for a reliable analysis.");
+ const cl=c.map(x=>x.close),lastC=c.at(-1),prev=c.at(-2),e9=emaTrail(cl,9),e21=emaTrail(cl,21),e50=emaTrail(cl,50),rv=rsi(cl),m=macd(cl),a=atr(c),gap=(e9.at(-1)-e21.at(-1))/lastC.close*100;
+ const up=e9.at(-1)>e21.at(-1)&&e21.at(-1)>e50.at(-1)&&e21.at(-1)>e21.at(-4),dn=e9.at(-1)<e21.at(-1)&&e21.at(-1)<e50.at(-1)&&e21.at(-1)<e21.at(-4);
+ const macUp=m.line>m.signal&&m.line>m.prev,macDn=m.line<m.signal&&m.line<m.prev;
+ const candleUp=lastC.close>lastC.open&&lastC.close>prev.high,candleDn=lastC.close<lastC.open&&lastC.close<prev.low;
+ const nearHigh=Math.max(...c.slice(-21,-1).map(x=>x.high)),nearLow=Math.min(...c.slice(-21,-1).map(x=>x.low));
+ const breakoutUp=lastC.close>nearHigh,breakoutDn=lastC.close<nearLow;
+ let buy=0,sell=0,why=[];
+ if(up){buy+=25;why.push("EMA 9/21/50 bullish alignment; EMA 21 rising")}
+ if(dn){sell+=25;why.push("EMA 9/21/50 bearish alignment; EMA 21 falling")}
+ if(macUp){buy+=20;why.push("MACD bullish momentum")}
+ if(macDn){sell+=20;why.push("MACD bearish momentum")}
+ if(rv>=52&&rv<=68){buy+=15;why.push("RSI supports bullish momentum")}
+ if(rv>=32&&rv<=48){sell+=15;why.push("RSI supports bearish momentum")}
+ if(candleUp){buy+=15;why.push("Bullish candle confirmation")}
+ if(candleDn){sell+=15;why.push("Bearish candle confirmation")}
+ if(breakoutUp){buy+=20;why.push("Close broke above recent 20-candle high")}
+ if(breakoutDn){sell+=20;why.push("Close broke below recent 20-candle low")}
+ if(rv>72||rv<28)why.push("RSI is stretched; avoid chasing");
+ const side=buy>=70&&buy-sell>=20&&rv<72?"BUY":sell>=70&&sell-buy>=20&&rv>28?"SELL":"WAIT";
+ const score=side==="BUY"?Math.min(95,buy):side==="SELL"?Math.min(95,sell):Math.min(69,Math.max(buy,sell));
+ const trend=up?"BULLISH":dn?"BEARISH":"SIDEWAYS / MIXED";
+ if(side==="WAIT")why.unshift("Conditions do not meet Felicity's confirmation threshold.");
+ const time=new Date(lastC.time).toLocaleString();
+ return {asset,market,tf,side,score,trend,rv,m,a,gap,price:lastC.close,time,source,duration:side==="WAIT"?"No trade — wait for confirmation.":duration(tf),why};
 }
-function setLive(message,bad=false){const el=$("liveStatus");if(el){el.textContent=message;el.classList.toggle("error",!!bad)}}
-function stopLiveScanner(){if(liveTimer){clearInterval(liveTimer);liveTimer=null}setLive("Scanner stopped.")}
-$("liveScanNow").onclick=liveCryptoScan;
-$("liveStart").onclick=()=>{if($("market").value!=="Crypto"){setLive("Choose Crypto first. Other market feeds are not connected yet.",true);return}if(liveTimer)clearInterval(liveTimer);liveCryptoScan();liveTimer=setInterval(liveCryptoScan,60000);setLive("AUTOSCAN ACTIVE · checking every 60 seconds.")};
-$("liveStop").onclick=stopLiveScanner;
-
+async function fetchCandles(){const market=$("market").value,asset=$("asset").value,tf=$("tf").value;if(!asset)throw Error("Choose a symbol.");if(!tf)throw Error("Choose a timeframe.");if(market==="Pocket Option OTC")throw Error("OTC live data is not connected. Felicity will not use a public feed as a substitute for Pocket Option OTC prices.");let url="/api/candles?market="+encodeURIComponent(market)+"&symbol="+encodeURIComponent(asset)+"&interval="+encodeURIComponent(TF[tf]);let res=await fetch(url,{cache:"no-store"}),data=await res.json();if(!res.ok)throw Error(data.error||"Market data request failed.");return {candles:data.candles,source:data.source}}
+function showStatus(t,bad=false){$("liveStatus").textContent=t;$("liveStatus").classList.toggle("error",bad)}
+function renderSignal(r){last={...r,id:Date.now(),timeSaved:new Date().toISOString(),outcome:"Pending"};const el=$("liveResult");el.className="result "+r.side.toLowerCase();el.innerHTML='<small>FELICITY AUTOMATED ANALYSIS</small><h3>'+r.side+'</h3><div class="signal-grid"><div><small>TREND</small><b>'+r.trend+'</b></div><div><small>ALIGNMENT</small><b>'+r.score+'/100</b></div><div><small>RSI (14)</small><b>'+r.rv.toFixed(1)+'</b></div><div><small>MACD</small><b>'+(r.m.line>r.m.signal?"BULLISH":"BEARISH")+'</b></div><div><small>EMA GAP</small><b>'+r.gap.toFixed(3)+'%</b></div><div><small>LAST PRICE</small><b>'+r.price+'</b></div></div><p><b>Suggested duration:</b> '+r.duration+'</p><p><b>Why:</b> '+r.why.join("; ")+'</p><small>'+r.source+' · Last closed candle: '+r.time+'</small>';$("save").disabled=false}
+async function scanNow(){if(busy)return;busy=true;showStatus("Fetching closed market candles and calculating indicators…");try{const {candles,source}=await fetchCandles(),r=analyzeCandles(candles,$("asset").value,$("market").value,$("tf").value,source);renderSignal(r);showStatus("LIVE DATA · Updated "+new Date().toLocaleTimeString())}catch(e){$("liveResult").className="result";$("liveResult").innerHTML="<small>SCAN STATUS</small><h3>NO VERIFIED SIGNAL</h3><p>"+e.message+"</p>";showStatus(e.message,true)}finally{busy=false}}
+$("scan").onclick=scanNow;$("liveScanNow").onclick=scanNow;
+$("liveStart").onclick=()=>{if(scanTimer)clearInterval(scanTimer);scanNow();scanTimer=setInterval(scanNow,60000);showStatus("AUTO SCAN ACTIVE · refreshing every 60 seconds")};
+$("liveStop").onclick=()=>{if(scanTimer)clearInterval(scanTimer);scanTimer=null;showStatus("Automatic scanning stopped.")};
+$("save").onclick=()=>{if(!last)return;const a=rows();a.unshift(last);localStorage.setItem(J,JSON.stringify(a));$("save").disabled=true;render()};
+function render(){const a=rows(),w=a.filter(x=>x.outcome==="Win").length,l=a.filter(x=>x.outcome==="Loss").length;$("total").textContent=a.length;$("wins").textContent=w;$("losses").textContent=l;$("rate").textContent=w+l?(w/(w+l)*100).toFixed(1)+"%":"--";$("history").innerHTML=a.length?a.map(x=>'<article><span>'+x.asset+' · '+x.market+'<br>'+x.side+' · '+x.score+'/100 · '+(x.tf||"")+'</span><span>'+(x.outcome==="Pending"?'<button data-id="'+x.id+'" data-out="Win">WIN</button> <button data-id="'+x.id+'" data-out="Loss">LOSS</button>':x.outcome)+'</span></article>').join(""):"No saved signals.";document.querySelectorAll("[data-out]").forEach(b=>b.onclick=()=>{let z=rows(),r=z.find(x=>x.id==b.dataset.id);if(r)r.outcome=b.dataset.out;localStorage.setItem(J,JSON.stringify(z));render()});renderWatch()}
+function renderWatch(){$("watchRows").innerHTML=watch().map((x,i)=>'<div class="watchrow"><b>'+x+'</b><button data-remove="'+i+'">REMOVE</button></div>').join("")||'<p class="muted">No symbols saved.</p>';document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{let a=watch();a.splice(+b.dataset.remove,1);localStorage.setItem(W,JSON.stringify(a));renderWatch()})}
+$("addWatch").onclick=()=>{let x=$("watchInput").value.trim().toUpperCase();if(!x)return;let a=watch();if(!a.includes(x))a.push(x);localStorage.setItem(W,JSON.stringify(a));$("watchInput").value="";renderWatch()};
+$("export").onclick=()=>{let a=rows();if(!a.length)return alert("No records");let keys=["timeSaved","asset","market","tf","side","score","trend","rv","duration","outcome"],csv=[keys.join(","),...a.map(x=>keys.map(k=>'"'+String(x[k]??"").replace(/"/g,'""')+'"').join(","))].join("\n"),u=URL.createObjectURL(new Blob([csv],{type:"text/csv"})),el=document.createElement("a");el.href=u;el.download="felicity_journal.csv";el.click();URL.revokeObjectURL(u)};
 if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});render();
