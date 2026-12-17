@@ -1,0 +1,9 @@
+{
+  "name": "Felicity AI",
+  "short_name": "Felicity",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#070c19",
+  "theme_color": "#070c19",
+  "icons": []
+}

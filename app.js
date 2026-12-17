@@ -1,0 +1,25 @@
+const $=id=>document.getElementById(id),J="felicity12_journal",W="felicity12_watch";let last=null,imgurl=null;
+const rows=()=>JSON.parse(localStorage.getItem(J)||"[]"),saveRows=x=>{localStorage.setItem(J,JSON.stringify(x));render()};
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab,.page").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active")});
+$("shot").onchange=e=>{let f=e.target.files[0];if(!f)return;if(imgurl)URL.revokeObjectURL(imgurl);imgurl=URL.createObjectURL(f);let im=new Image();im.src=imgurl;im.alt="Chart screenshot";$("preview").replaceChildren(im)};
+function analyze(){let v=id=>$(id).value,asset=v("asset").trim();if(!asset)return alert("Enter an asset or ticker.");let bull=0,bear=0,why=[];function add(d,n,t){if(d==="b")bull+=n;else bear+=n;why.push(t)}
+if(v("trend")==="up")add("b",2,"Bullish market structure");else if(v("trend")==="down")add("s",2,"Bearish market structure");else why.push("Range or unclear structure");
+if(v("ema")==="bull")add("b",2,"EMA alignment bullish");else if(v("ema")==="bear")add("s",2,"EMA alignment bearish");
+if(v("rsi")==="bull")add("b",1,"RSI supports bullish momentum");else if(v("rsi")==="bear")add("s",1,"RSI supports bearish momentum");else if(["hot","cold"].includes(v("rsi")))why.push("RSI extreme: avoid chasing");
+if(v("macd")==="bull")add("b",1,"MACD bullish");else if(v("macd")==="bear")add("s",1,"MACD bearish");
+if(v("area")==="support")add("b",1,"Support rejection selected");else if(v("area")==="resistance")add("s",1,"Resistance rejection selected");else why.push("Price location needs confirmation");
+let d=Math.abs(bull-bear),dir=d>=4&&bull+bear>=6?(bull>bear?"BUY":"SELL"):"WAIT",score=Math.min(95,50+d*6);
+if(v("trend")==="range"||v("trend")==="unclear"){dir="WAIT";score=Math.min(score,55)}
+if(v("risk")!=="clear"){dir="WAIT";score=Math.min(score,50);why.push("News, volatility or unchecked risk blocks directional output")}
+if((v("rsi")==="hot"&&dir==="BUY")||(v("rsi")==="cold"&&dir==="SELL")){dir="WAIT";score=Math.min(score,55);why.push("RSI stretched against proposed entry")}
+if(dir==="WAIT")score=Math.min(score,59);
+if(v("market")==="Stocks"&&v("horizon")!=="short")why.push("Long-term stock decisions require fundamentals, valuation, earnings and news; not available in this screenshot-only build.");
+if(v("market")==="Pocket Option OTC")why.push("Use Pocket Option's own chart for OTC prices; external feeds are not equivalent.");
+last={id:Date.now(),time:new Date().toISOString(),asset,market:v("market"),horizon:v("horizon"),tf:v("tf"),dir,score,outcome:"Pending"};
+$("result").className="result "+dir.toLowerCase();$("result").innerHTML=`<small>FELICITY ASSESSMENT</small><h3>${dir}</h3><p>${asset} · ${last.market} · ${last.horizon} · ${last.tf}<br>Alignment score ${score}/100 — not a win probability.</p>`;$("why").innerHTML=why.map(x=>"<li>"+x+"</li>").join("")||"<li>Insufficient confirmations.</li>";$("save").disabled=false}
+$("scan").onclick=analyze;$("save").onclick=()=>{if(last){saveRows([last,...rows()]);$("save").disabled=true}};
+function render(){let a=rows(),w=a.filter(x=>x.outcome==="Win").length,l=a.filter(x=>x.outcome==="Loss").length;$("total").textContent=a.length;$("wins").textContent=w;$("losses").textContent=l;$("rate").textContent=w+l?(w/(w+l)*100).toFixed(1)+"%":"--";$("history").innerHTML=a.length?a.map(x=>`<article><span>${x.asset} · ${x.market}<br>${x.dir} · ${x.score}/100 · ${new Date(x.time).toLocaleDateString()}</span><span>${x.outcome==="Pending"?'<button data-id="'+x.id+'" data-out="Win">WIN</button> <button data-id="'+x.id+'" data-out="Loss">LOSS</button>':' '+x.outcome}</span></article>`).join(""):"No saved signals.";document.querySelectorAll("[data-out]").forEach(b=>b.onclick=()=>{let all=rows(),r=all.find(x=>x.id==b.dataset.id);if(r)r.outcome=b.dataset.out;saveRows(all)});renderWatch()}
+function watch(){return JSON.parse(localStorage.getItem(W)||"[]")}function renderWatch(){$("watchRows").innerHTML=watch().map((x,i)=>`<div class="watchrow"><b>${x}</b><button data-remove="${i}">REMOVE</button></div>`).join("")||'<p class="muted">No symbols saved.</p>';document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{let a=watch();a.splice(+b.dataset.remove,1);localStorage.setItem(W,JSON.stringify(a));renderWatch()})}
+$("addWatch").onclick=()=>{let x=$("watchInput").value.trim().toUpperCase();if(!x)return;let a=watch();if(!a.includes(x))a.push(x);localStorage.setItem(W,JSON.stringify(a));$("watchInput").value="";renderWatch()};
+$("export").onclick=()=>{let a=rows();if(!a.length)return alert("No records");let keys=["time","asset","market","horizon","tf","dir","score","outcome"],csv=[keys.join(","),...a.map(x=>keys.map(k=>'"'+String(x[k]??"").replace(/"/g,'""')+'"').join(","))].join("\n"),u=URL.createObjectURL(new Blob([csv],{type:"text/csv"})),el=document.createElement("a");el.href=u;el.download="felicity_journal.csv";el.click();URL.revokeObjectURL(u)};
+if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});render();
