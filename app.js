@@ -25,4 +25,42 @@ function render(){let a=rows(),w=a.filter(x=>x.outcome==="Win").length,l=a.filte
 function watch(){return JSON.parse(localStorage.getItem(W)||"[]")}function renderWatch(){$("watchRows").innerHTML=watch().map((x,i)=>`<div class="watchrow"><b>${x}</b><button data-remove="${i}">REMOVE</button></div>`).join("")||'<p class="muted">No symbols saved.</p>';document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{let a=watch();a.splice(+b.dataset.remove,1);localStorage.setItem(W,JSON.stringify(a));renderWatch()})}
 $("addWatch").onclick=()=>{let x=$("watchInput").value.trim().toUpperCase();if(!x)return;let a=watch();if(!a.includes(x))a.push(x);localStorage.setItem(W,JSON.stringify(a));$("watchInput").value="";renderWatch()};
 $("export").onclick=()=>{let a=rows();if(!a.length)return alert("No records");let keys=["time","asset","market","horizon","tf","dir","score","outcome"],csv=[keys.join(","),...a.map(x=>keys.map(k=>'"'+String(x[k]??"").replace(/"/g,'""')+'"').join(","))].join("\n"),u=URL.createObjectURL(new Blob([csv],{type:"text/csv"})),el=document.createElement("a");el.href=u;el.download="felicity_journal.csv";el.click();URL.revokeObjectURL(u)};
+
+
+// FELICITY LIVE CRYPTO SCANNER — public Binance candles, read-only.
+let liveTimer=null, liveBusy=false;
+const BINANCE_INTERVALS={"M1":"1m","M5":"5m","M15":"15m","M30":"30m","H1":"1h","H4":"4h","1D":"1d","1W":"1w","1M":"1M"};
+const emaSeries=(values,period)=>{const k=2/(period+1);let out=values[0];for(let i=1;i<values.length;i++)out=values[i]*k+out*(1-k);return out};
+const rsiValue=values=>{let gains=0,losses=0;for(let i=values.length-15;i<values.length-1;i++){const d=values[i+1]-values[i];if(d>0)gains+=d;else losses-=d}const ag=gains/14,al=losses/14;return al===0?100:100-(100/(1+ag/al))};
+async function liveCryptoScan(){
+ if(liveBusy)return;const market=$("market").value,asset=$("asset").value,tf=$("tf").value;
+ if(market!=="Crypto"){setLive("Select Crypto as the market to use this live feed.",true);return}
+ if(!asset||!BINANCE_INTERVALS[tf]){setLive("Choose a crypto pair and timeframe first.",true);return}
+ const symbol=asset.replace("/","").toUpperCase();
+ liveBusy=true;setLive("Connecting to live Binance market candles…");
+ try{
+  const url="https://data-api.binance.vision/api/v3/klines?symbol="+encodeURIComponent(symbol)+"&interval="+encodeURIComponent(BINANCE_INTERVALS[tf])+"&limit=80";
+  const response=await fetch(url,{cache:"no-store"});if(!response.ok)throw new Error("Market feed returned HTTP "+response.status);
+  const candles=await response.json();if(!Array.isArray(candles)||candles.length<30)throw new Error("Not enough candle history for this pair.");
+  // Ignore the currently forming candle so calculations use closed candles only.
+  const closed=candles.slice(0,-1),closes=closed.map(c=>Number(c[4]));
+  const fast=emaSeries(closes.slice(-30),9),slow=emaSeries(closes.slice(-60),21),prevFast=emaSeries(closes.slice(-31,-1),9),prevSlow=emaSeries(closes.slice(-61,-1),21);
+  const rsi=rsiValue(closes),price=closes[closes.length-1],change=(price/closes[closes.length-2]-1)*100;
+  const gap=(fast-slow)/slow*100, rising=fast>prevFast&&slow>=prevSlow, falling=fast<prevFast&&slow<=prevSlow;
+  let trend="SIDEWAYS",signal="WAIT",reason="Moving averages are not sufficiently aligned.";
+  if(fast>slow&&rising&&gap>0.025&&rsi>50&&rsi<72){trend="BULLISH";signal="BUY BIAS";reason="EMA 9 above EMA 21; both averages rising and RSI confirms positive momentum."}
+  else if(fast<slow&&falling&&gap< -0.025&&rsi<50&&rsi>28){trend="BEARISH";signal="SELL BIAS";reason="EMA 9 below EMA 21; both averages falling and RSI confirms negative momentum."}
+  else if(rsi>=72||rsi<=28)reason="Momentum is stretched; scanner avoids chasing an overbought/oversold move.";
+  const stamp=new Date(Number(closed[closed.length-1][6])).toLocaleString();
+  $("liveResult").innerHTML='<div class="live-top"><b>'+symbol+' · '+tf+'</b><span>'+trend+'</span></div><h3>'+signal+'</h3><p>Last closed price: '+price+' USDT</p><p>RSI(14): '+rsi.toFixed(1)+' · EMA gap: '+gap.toFixed(3)+'% · Last candle change: '+change.toFixed(3)+'%</p><p>'+reason+'</p><small>Last closed candle: '+stamp+' · Binance public spot feed</small>';
+  setLive("LIVE · Updated "+new Date().toLocaleTimeString()+" · refreshes every 60 seconds.");
+ }catch(err){setLive("Live feed unavailable: "+err.message,true)}
+ finally{liveBusy=false}
+}
+function setLive(message,bad=false){const el=$("liveStatus");if(el){el.textContent=message;el.classList.toggle("error",!!bad)}}
+function stopLiveScanner(){if(liveTimer){clearInterval(liveTimer);liveTimer=null}setLive("Scanner stopped.")}
+$("liveScanNow").onclick=liveCryptoScan;
+$("liveStart").onclick=()=>{if($("market").value!=="Crypto"){setLive("Choose Crypto first. Other market feeds are not connected yet.",true);return}if(liveTimer)clearInterval(liveTimer);liveCryptoScan();liveTimer=setInterval(liveCryptoScan,60000);setLive("AUTOSCAN ACTIVE · checking every 60 seconds.")};
+$("liveStop").onclick=stopLiveScanner;
+
 if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});render();
