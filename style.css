@@ -11,3 +11,12 @@ body{background:radial-gradient(ellipse at 15% 0%,#163d5d55,transparent 32%),rad
 #liveResult{margin-top:12px;}
 .live-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;}
 .live-top span{color:#72eaff;font-weight:700;}
+
+/* Felicity v2.0 automatic signal output */
+.signal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.signal-grid>div{padding:11px;border:1px solid rgba(91,190,230,.25);border-radius:10px;background:rgba(5,15,31,.58);min-width:0}
+.signal-grid small{display:block;color:#83a8c8;font-size:.65rem;letter-spacing:.08em;margin-bottom:6px}
+.signal-grid b{display:block;color:#e7f7ff;font-size:.9rem;overflow-wrap:anywhere}
+.result.buy h3{color:#45efb2}.result.sell h3{color:#ff718e}.result.wait h3{color:#f6d67a}
+#marketNote{padding:10px 12px;border-left:2px solid #5be7ff;background:rgba(35,91,130,.13);border-radius:5px}
+@media(max-width:520px){.signal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
