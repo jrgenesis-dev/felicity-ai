@@ -2,3 +2,12 @@
 
 /* FELICITY NEON INTERFACE UPGRADE */
 body{background:radial-gradient(ellipse at 15% 0%,#163d5d55,transparent 32%),radial-gradient(ellipse at 90% 15%,#56358a44,transparent 34%),#050914;background-attachment:fixed}header{border-bottom-color:#2d6680}.sigil{border-radius:13px;box-shadow:0 0 12px #64e9f355,0 0 35px #64e9f322;transform:rotate(-4deg)}.hero{position:relative;overflow:hidden;border-color:#34708b;background:linear-gradient(115deg,#0c2037ee,#11132dee 70%,#22183bee);box-shadow:inset 0 0 35px #42d9f311,0 12px 45px #0007}.hero:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 27px,#65eaff09 28px),repeating-linear-gradient(90deg,transparent 0 27px,#65eaff08 28px);mask-image:linear-gradient(90deg,#000,transparent 75%)}.core{filter:drop-shadow(0 0 18px #51e9f477)}.ring{width:135px;height:82px;border-color:#9d8bff;box-shadow:0 0 22px #64e9f355}.f{box-shadow:0 0 30px #64e9f344, inset 0 0 20px #64e9f322}.panel{border-color:#315673;box-shadow:0 12px 40px #0005,inset 0 0 25px #50dfff08}input:focus,select:focus{outline:1px solid var(--cyan);box-shadow:0 0 0 3px #64e9f322}.primary{box-shadow:0 0 18px #64e9f333}.upload{border-color:#5b8ca8;background:linear-gradient(90deg,#0d2a3b,#171d39);border-radius:9px;font-weight:800;letter-spacing:.6px}.tag{border-color:#47728f;background:#102b40}.status i{box-shadow:0 0 10px var(--green)}.result{border-radius:10px;background:radial-gradient(ellipse at center,#142a43,#091426)}.modecard{border-radius:9px}.tab{white-space:nowrap}
+
+/* Live market scanner */
+.live-scanner{margin:22px 0;padding:18px;border:1px solid rgba(61,226,255,.35);border-radius:16px;background:linear-gradient(135deg,rgba(16,38,66,.88),rgba(18,14,46,.92));}
+.live-scanner .actions{display:flex;flex-wrap:wrap;gap:9px;margin:14px 0;}
+#liveStatus{font-size:.88rem;color:#72eaff;}
+#liveStatus.error{color:#ff9b9b;}
+#liveResult{margin-top:12px;}
+.live-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.live-top span{color:#72eaff;font-weight:700;}
